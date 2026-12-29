@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WebGIS del Verde pubblico – Comune di Pescara</title>
+  <meta name="theme-color" content="#2E7D32">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="testata">
+    <div class="marchio">
+      <img id="logo" src="logo-comune.png" alt="Città di Pescara">
+      <div class="titoli">
+        <h1>WebGIS del Verde pubblico</h1>
+        <p>Comune di Pescara · Settore Ambiente e territorio · Servizio Valorizzazione del Verde</p>
+      </div>
+    </div>
+    <div class="ricerca" role="search">
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input id="cerca" type="search" autocomplete="off" placeholder="Parco, via, specie o cartellino…" aria-label="Cerca parco, via, specie o numero di cartellino">
+      <ul id="risultati" hidden></ul>
+    </div>
+  </header>
+
+  <nav class="barra" aria-label="Strumenti">
+    <button id="btn-home" title="Vista iniziale" aria-label="Vista iniziale"><i class="fa-solid fa-house"></i></button>
+    <button data-pannello="livelli" title="Livelli" aria-label="Livelli"><i class="fa-solid fa-layer-group"></i></button>
+    <button data-pannello="filtri" title="Filtri" aria-label="Filtri"><i class="fa-solid fa-filter"></i></button>
+    <button data-pannello="statistiche" title="Statistiche e informazioni" aria-label="Statistiche e informazioni"><i class="fa-solid fa-chart-column"></i></button>
+    <button data-pannello="legenda" title="Legenda" aria-label="Legenda"><i class="fa-solid fa-list-ul"></i></button>
+  </nav>
+
+  <aside id="drawer" class="drawer">
+    <div class="drawer-testa">
+      <h2 id="drawer-titolo"></h2>
+      <button class="chiudi" id="drawer-chiudi" aria-label="Chiudi pannello"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <section data-sezione="livelli" data-titolo="Livelli">
+      <h3>Temi</h3>
+      <label class="interruttore"><span><i class="fa-solid fa-tree"></i> Alberi</span><input type="checkbox" id="liv-alberi" checked></label>
+      <label class="interruttore"><span><i class="fa-solid fa-leaf"></i> Parchi e giardini</span><input type="checkbox" id="liv-parchi" checked></label>
+      <label class="interruttore"><span><i class="fa-solid fa-seedling"></i> Aree verdi</span><input type="checkbox" id="liv-aree" checked></label>
+      <label class="interruttore"><span><i class="fa-solid fa-draw-polygon"></i> Limite comunale</span><input type="checkbox" id="liv-limite" checked></label>
+      <h3>Mappa di base</h3>
+      <label class="scelta"><input type="radio" name="base" value="osm" checked> OpenStreetMap (chiara)</label>
+      <label class="scelta"><input type="radio" name="base" value="satellite"> Esri Satellite</label>
+    </section>
+
+    <section data-sezione="filtri" data-titolo="Filtri">
+      <h3>Alberi <span id="n-alberi" class="conta"></span></h3>
+      <label class="campo">Condizione
+        <select id="f-condizione">
+          <option value="">Tutti</option>
+          <option value="no">Solo alberi presenti</option>
+          <option value="si">Solo ceppaie / assenti</option>
+        </select>
+      </label>
+      <label class="campo">Specie <select id="f-specie"><option value="">Tutte le specie</option></select></label>
+      <label class="campo">Via o località <select id="f-via"><option value="">Tutte le vie</option></select></label>
+      <h3>Parchi e aree verdi: dotazioni <span id="n-parchi" class="conta"></span></h3>
+      <div id="f-servizi" class="badge-filtri"></div>
+      <p class="nota">Selezionando più dotazioni si vedono solo le aree che le hanno tutte.</p>
+      <p id="riepilogo" class="riepilogo" aria-live="polite"></p>
+      <button class="pulsante secondario" id="azzera">Azzera filtri</button>
+    </section>
+
+    <section data-sezione="legenda" data-titolo="Legenda">
+      <ul class="legenda">
+        <li><span class="punto albero"></span> Albero</li>
+        <li><span class="punto ceppaia"></span> Ceppaia o albero assente</li>
+        <li><span class="grappolo piccolo">12</span> Gruppo con meno di 20 alberi</li>
+        <li><span class="grappolo medio">60</span> Gruppo da 20 a 99 alberi</li>
+        <li><span class="grappolo grande">250</span> Gruppo da 100 a 500 alberi</li>
+        <li><span class="grappolo enorme">900</span> Gruppo con oltre 500 alberi</li>
+        <li><span class="area parco"></span> Parco o giardino</li>
+        <li><span class="area verde"></span> Area di verde pubblico</li>
+        <li><span class="confine"></span> Limite amministrativo comunale</li>
+      </ul>
+      <h3>Dotazioni di parchi e aree verdi</h3>
+      <ul id="legenda-servizi" class="legenda"></ul>
+    </section>
+
+    <section data-sezione="statistiche" data-titolo="Statistiche e informazioni">
+      <div id="contatori" class="contatori"></div>
+      <h3>Specie più diffuse (filtro attivo)</h3>
+      <ol id="top-specie" class="barre"></ol>
+      <p class="nota">Dati del Servizio Valorizzazione del Verde. Le informazioni hanno valore conoscitivo.</p>
+    </section>
+  </aside>
+
+  <main id="mappa" aria-label="Mappa del verde urbano"></main>
+
+  <div id="filtro-attivo" class="filtro-attivo" hidden><span></span><button aria-label="Azzera filtri"><i class="fa-solid fa-xmark"></i></button></div>
+
+  <article id="scheda" class="scheda" aria-live="polite">
+    <div class="scheda-testa">
+      <h2 id="scheda-titolo"></h2>
+      <button class="chiudi" id="scheda-chiudi" aria-label="Chiudi scheda"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <button class="pulsante" id="scheda-zoom"><i class="fa-solid fa-magnifying-glass-plus"></i> Zoom a</button>
+    <div class="scheda-corpo"><table><tbody id="scheda-righe"></tbody></table></div>
+  </article>
+
+  <!-- Mini-Chatbot locale "Assistente del Verde" -->
+  <button id="chat-btn" class="chat-btn" title="Assistente del Verde" aria-label="Apri Assistente del Verde" aria-expanded="false" aria-controls="chat-pannello">
+    <i class="fa-solid fa-comments"></i>
+  </button>
+
+  <section id="chat-pannello" class="chat-pannello" aria-label="Assistente del Verde" aria-live="polite">
+    <div class="chat-testa">
+      <div class="chat-titolo">
+        <i class="fa-solid fa-leaf"></i>
+        <h2>Assistente del Verde</h2>
+      </div>
+      <button class="chiudi" id="chat-chiudi" aria-label="Chiudi chat"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="chat-messaggi" class="chat-messaggi"></div>
+    <div id="chat-rapide" class="chat-rapide">
+      <button type="button" data-domanda="Quanti alberi e parchi ci sono?">Quanti alberi e parchi?</button>
+      <button type="button" data-domanda="Parchi con area cani">Area cani</button>
+      <button type="button" data-domanda="Parchi con area giochi">Area giochi</button>
+      <button type="button" data-domanda="Parchi con chioschi">Chioschi</button>
+    </div>
+    <form id="chat-form" class="chat-form" autocomplete="off">
+      <input id="chat-input" type="text" placeholder="Scrivi parco, specie, via o dotazione…" aria-label="Domanda per l'Assistente del Verde">
+      <button type="submit" aria-label="Invia domanda"><i class="fa-solid fa-paper-plane"></i></button>
+    </form>
+  </section>
+
+  <footer id="piede" class="piede" role="note">
+    <strong>DISCLAIMER!</strong> Dati a scopo esclusivamente illustrativo e informativo (non ufficiali). Elaborazioni derivanti da censimenti e studi pregressi, soggette a costante aggiornamento e revisione.
+  </footer>
+
+  <div id="avviso" class="avviso" role="status">Caricamento dei dati…</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
