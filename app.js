@@ -499,7 +499,7 @@
     azioni[i]();
   }
 
-  /* ---------- 9. MINI-CHATBOT LOCALE "ASSISTENTE DEL VERDE" ---------- */
+  /* ---------- 9. MINI-CHATBOT LOCALE "ASSISTENTE DEL VERDE" + VOCE ---------- */
   function aggiungiMessaggio(testoHtml, chi, pulsanti = []) {
     const box = $('#chat-messaggi');
     const div = document.createElement('div');
@@ -528,6 +528,7 @@
     $('#chat-pannello').classList.remove('aperto');
     $('#chat-btn').classList.remove('attivo');
     $('#chat-btn').setAttribute('aria-expanded', 'false');
+    if (riconoscimento && inAscolto) riconoscimento.stop();
   }
 
   function apriChat() {
@@ -666,6 +667,63 @@
     );
   }
 
+  /* Comando vocale nativo del browser (Web Speech API, zero server) */
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let riconoscimento = null;
+  let inAscolto = false;
+
+  function configuraVoce() {
+    const btnMic = $('#chat-mic');
+    if (!btnMic) return;
+    if (!SpeechRecognition) {
+      btnMic.hidden = true;
+      return;
+    }
+
+    riconoscimento = new SpeechRecognition();
+    riconoscimento.lang = 'it-IT';
+    riconoscimento.interimResults = false;
+    riconoscimento.maxAlternatives = 1;
+
+    const impostaStato = (attivo) => {
+      inAscolto = attivo;
+      btnMic.classList.toggle('in-ascolto', attivo);
+      btnMic.setAttribute('aria-label', attivo ? 'Interrompi ascolto' : 'Parla con l\'Assistente del Verde');
+      btnMic.title = attivo ? 'In ascolto… parla ora' : 'Comando vocale';
+      $('#chat-input').placeholder = attivo ? 'In ascolto… parla ora' : 'Scrivi parco, specie, via o dotazione…';
+    };
+
+    btnMic.addEventListener('click', () => {
+      if (inAscolto) {
+        riconoscimento.stop();
+      } else {
+        try {
+          riconoscimento.start();
+        } catch (err) {
+          console.warn('Microfono già attivo:', err.message);
+        }
+      }
+    });
+
+    riconoscimento.addEventListener('start', () => impostaStato(true));
+    riconoscimento.addEventListener('end', () => impostaStato(false));
+    riconoscimento.addEventListener('error', (e) => {
+      impostaStato(false);
+      if (e.error === 'not-allowed') {
+        aggiungiMessaggio('Per usare la voce consenti l\'accesso al <b>microfono</b> nelle impostazioni del browser.', 'bot');
+      } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+        aggiungiMessaggio('Non sono riuscito a sentire bene. Riprova a toccare il microfono.', 'bot');
+      }
+    });
+    riconoscimento.addEventListener('result', (e) => {
+      const testoDettato = e.results[0][0].transcript.trim();
+      if (testoDettato) {
+        $('#chat-input').value = '';
+        rispondiChat(testoDettato);
+      }
+    });
+  }
+
   /* ---------- 10. INTERFACCIA ---------- */
   function chiudiDrawer() {
     $('#drawer').classList.remove('aperto');
@@ -737,6 +795,7 @@
     document.addEventListener('click', (e) => { if (!e.target.closest('.ricerca')) $('#risultati').hidden = true; });
 
     map.on('moveend', aggiornaStatistiche);
+    configuraVoce();
   }
 
   /* Logo mancante: si nasconde invece di mostrare l'icona di immagine rotta */
