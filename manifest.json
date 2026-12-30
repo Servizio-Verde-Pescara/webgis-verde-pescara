@@ -1,0 +1,21 @@
+{
+  "name": "WebGIS Verde Pubblico - Pescara",
+  "short_name": "Verde Pescara",
+  "description": "WebGIS del Verde pubblico del Comune di Pescara – Servizio Valorizzazione del Verde",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#2E7D32",
+  "theme_color": "#2E7D32",
+  "icons": [
+    {
+      "src": "icona-app.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icona-app.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
